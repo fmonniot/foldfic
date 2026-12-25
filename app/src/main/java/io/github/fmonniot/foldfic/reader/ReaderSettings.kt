@@ -14,6 +14,8 @@ data class ReaderPrefs(
     val lineSpacing: Float = 1.5f,
     val margin: Int = 24,
     val typeface: Typeface = Typeface.SERIF,
+    /** Stretch lines so both edges of the text are straight. */
+    val justified: Boolean = false,
     val paper: Paper = Paper.AUTO,
     val paged: Boolean = true,
     /** Show two pages side by side when the screen is wide enough. */
@@ -31,6 +33,7 @@ class ReaderSettings(private val store: SharedPreferences) {
             putFloat("lineSpacing", prefs.lineSpacing)
             putInt("margin", prefs.margin)
             putString("typeface", prefs.typeface.name)
+            putBoolean("justified", prefs.justified)
             putString("paper", prefs.paper.name)
             putBoolean("paged", prefs.paged)
             putBoolean("twoPages", prefs.twoPages)
@@ -44,6 +47,7 @@ class ReaderSettings(private val store: SharedPreferences) {
             lineSpacing = store.getFloat("lineSpacing", d.lineSpacing),
             margin = store.getInt("margin", d.margin),
             typeface = Typeface.entries.find { it.name == store.getString("typeface", null) } ?: d.typeface,
+            justified = store.getBoolean("justified", d.justified),
             paper = Paper.entries.find { it.name == store.getString("paper", null) } ?: d.paper,
             paged = store.getBoolean("paged", d.paged),
             twoPages = store.getBoolean("twoPages", d.twoPages),

@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
@@ -398,7 +402,7 @@ private fun TextSheet(prefs: ReaderPrefs, onPrefs: (ReaderPrefs) -> Unit, onClos
 
 @Composable
 fun TextSettings(prefs: ReaderPrefs, onPrefs: (ReaderPrefs) -> Unit) {
-    Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp), Arrangement.spacedBy(12.dp)) {
         Stepper("Text size", "${prefs.textSize}", { onPrefs(prefs.copy(textSize = (prefs.textSize - 1).coerceAtLeast(12))) }) {
             onPrefs(prefs.copy(textSize = (prefs.textSize + 1).coerceAtMost(36)))
         }
@@ -411,12 +415,19 @@ fun TextSettings(prefs: ReaderPrefs, onPrefs: (ReaderPrefs) -> Unit) {
         Choice("Font", Typeface.entries, prefs.typeface, { it.label }) { onPrefs(prefs.copy(typeface = it)) }
         Choice("Paper", Paper.entries, prefs.paper, { it.label }) { onPrefs(prefs.copy(paper = it)) }
         Choice("Layout", listOf(true, false), prefs.paged, { if (it) "Pages" else "Scroll" }) { onPrefs(prefs.copy(paged = it)) }
-        if (prefs.paged) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Two pages when unfolded", Modifier.weight(1f))
-                Switch(prefs.twoPages, { onPrefs(prefs.copy(twoPages = it)) })
-            }
-        }
+        Toggle("Justify text", prefs.justified) { onPrefs(prefs.copy(justified = it)) }
+        if (prefs.paged) Toggle("Two pages when unfolded", prefs.twoPages) { onPrefs(prefs.copy(twoPages = it)) }
+    }
+}
+
+@Composable
+private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        Switch(on, onCheckedChange = null)
     }
 }
 

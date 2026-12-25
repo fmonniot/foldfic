@@ -2,6 +2,7 @@ package io.github.fmonniot.foldfic
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import io.github.fmonniot.foldfic.reader.Paper
 import io.github.fmonniot.foldfic.reader.Position
 import io.github.fmonniot.foldfic.reader.ReaderContent
 import io.github.fmonniot.foldfic.reader.ReaderPrefs
+import io.github.fmonniot.foldfic.reader.TextSettings
 import io.github.fmonniot.foldfic.reader.parseStoryText
 import io.github.fmonniot.foldfic.site.Site
 import io.github.fmonniot.foldfic.ui.BrowseBar
@@ -160,6 +162,26 @@ class ScreensTest {
     }
 
     @Test @Config(qualifiers = INNER)
+    fun readerJustifiedOnInner() {
+        compose.setContent { Reader(chapter(), ReaderPrefs(justified = true)) }
+        awaitPages()
+        shot("reader-inner-justified")
+    }
+
+    @Test @Config(qualifiers = COVER)
+    fun readerJustifiedOnCover() {
+        compose.setContent { Reader(chapter(), ReaderPrefs(justified = true)) }
+        awaitPages()
+        shot("reader-cover-justified")
+    }
+
+    @Test @Config(qualifiers = COVER)
+    fun textSettings() {
+        compose.setContent { FoldficTheme { Surface { TextSettings(ReaderPrefs(justified = true)) {} } } }
+        shot("text-settings")
+    }
+
+    @Test @Config(qualifiers = INNER)
     fun readerControls() {
         compose.setContent { Reader(chapter(), ReaderPrefs(paper = Paper.SEPIA), controls = true) }
         awaitPages()
@@ -201,6 +223,10 @@ class ScreensTest {
             awaitPages()
             assertEquals(place, reported)
         }
+        fraction = 0f
+        prefs = prefs.copy(justified = true)
+        awaitPages()
+        assertEquals(place, reported)
     }
 
     @Test @Config(qualifiers = COVER)

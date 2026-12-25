@@ -60,7 +60,11 @@ fun ReaderPrefs.textStyle(block: Block.Text? = null): TextStyle {
         // Whole line heights everywhere, so a paragraph split across pages keeps its rhythm.
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
         fontWeight = if (block?.heading == true) FontWeight.SemiBold else FontWeight.Normal,
-        textAlign = if (block?.centered == true) TextAlign.Center else TextAlign.Start,
+        textAlign = when {
+            block?.centered == true -> TextAlign.Center
+            justified && block?.heading != true -> TextAlign.Justify
+            else -> TextAlign.Start
+        },
         lineBreak = LineBreak.Paragraph,
     )
 }
@@ -114,7 +118,7 @@ fun PagedChapter(
         val pageWidth = if (spread.twoPages) (constraints.maxWidth - gutter) / 2 else constraints.maxWidth
         val pageHeight = constraints.maxHeight
 
-        val textKey = listOf(prefs.textSize, prefs.lineSpacing, prefs.typeface)
+        val textKey = listOf(prefs.textSize, prefs.lineSpacing, prefs.typeface, prefs.justified)
         val layout by produceState<ChapterLayout?>(null, blocks, textKey, pageWidth, pageHeight, spread, density) {
             value = null
             value = withContext(Dispatchers.Default) {
