@@ -1,5 +1,6 @@
 package io.github.fmonniot.foldfic.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -10,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.fmonniot.foldfic.site.Site
 import io.github.fmonniot.foldfic.site.StoryRef
 import kotlinx.coroutines.flow.Flow
@@ -57,7 +60,13 @@ data class Story(
     primaryKeys = ["storyId", "number"],
     foreignKeys = [ForeignKey(Story::class, ["id"], ["storyId"], onDelete = ForeignKey.CASCADE)],
 )
-data class Chapter(val storyId: Long, val number: Int, val title: String)
+data class Chapter(
+    val storyId: Long,
+    val number: Int,
+    val title: String,
+    /** True once the reader has reached the end of the chapter. It stays true when they go back. */
+    @ColumnInfo(defaultValue = "0") val read: Boolean = false,
+)
 
 @Dao
 interface StoryDao {
@@ -106,6 +115,18 @@ interface StoryDao {
         rating: String, words: Int, complete: Boolean, chapterCount: Int,
     )
 
+    @Transaction
+    suspend fun moveTo(id: Long, chapter: Int, block: Int, offset: Int, fraction: Float, now: Long) {
+        setPosition(id, chapter, block, offset, fraction, now)
+        if (fraction >= 0.999f) markRead(id, chapter)
+    }
+
+    @Query("UPDATE Chapter SET read = 1 WHERE storyId = :storyId AND number = :number")
+    suspend fun markRead(storyId: Long, number: Int)
+
+    @Query("SELECT number FROM Chapter WHERE storyId = :storyId AND read = 1")
+    suspend fun readChapters(storyId: Long): List<Int>
+
     @Query(
         """UPDATE Story SET chapter = :chapter, block = :block, "offset" = :offset, chapterFraction = :fraction,
            lastReadAt = :now, newChapters = 0 WHERE id = :id""",
@@ -126,12 +147,27 @@ interface StoryDao {
 
     @Transaction
     suspend fun setChapters(storyId: Long, titles: List<String>) {
+        val read = readChapters(storyId).toSet()
         clearChapters(storyId)
-        insertChapters(titles.mapIndexed { i, title -> Chapter(storyId, i + 1, title) })
+        insertChapters(titles.mapIndexed { i, title -> Chapter(storyId, i + 1, title, read = i + 1 in read) })
     }
 }
 
-@Database(entities = [Story::class, Chapter::class], version = 1)
+@Database(entities = [Story::class, Chapter::class], version = 2)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun stories(): StoryDao
+
+    companion object {
+        /** Version 1 only knew the current place, so every chapter before it counts as read. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Chapter ADD COLUMN read INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """UPDATE Chapter SET read = 1 WHERE EXISTS (
+                       SELECT 1 FROM Story WHERE Story.id = Chapter.storyId AND Story.lastReadAt IS NOT NULL AND
+                       (Chapter.number < Story.chapter OR (Chapter.number = Story.chapter AND Story.chapterFraction >= 0.999)))""",
+                )
+            }
+        }
+    }
 }

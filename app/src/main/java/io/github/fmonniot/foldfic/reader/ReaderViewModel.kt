@@ -76,7 +76,7 @@ class ReaderViewModel(
         // "End" is resolved to a real place as soon as the chapter has been laid out.
         if (position == Position.End) return
         saveScope.launch {
-            dao.setPosition(storyId, number, position.block, position.offset, fraction, System.currentTimeMillis())
+            dao.moveTo(storyId, number, position.block, position.offset, fraction, System.currentTimeMillis())
         }
     }
 }

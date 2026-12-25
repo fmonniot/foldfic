@@ -76,7 +76,8 @@ class DownloadsTest {
         serve(listOf("Dawn", "Noon"))
         val id = downloads.save(ffn)
         downloads.runQueue()
-        dao.setPosition(id, 2, 5, 40, 0.5f, 1L)
+        dao.moveTo(id, 1, 0, 0, 1f, 1L)
+        dao.moveTo(id, 2, 5, 40, 0.5f, 1L)
         requested.clear()
 
         serve(listOf("Dawn", "Noon", "Dusk"))
@@ -85,6 +86,7 @@ class DownloadsTest {
         val story = dao.get(id)!!
         assertEquals(listOf(ffn.pageUrl(1), ffn.pageUrl(3)), requested)
         assertEquals(1, story.newChapters)
+        assertEquals(listOf(true, false, false), dao.chapters(id).first().map { it.read })
         assertEquals(listOf(2, 5, 40), listOf(story.chapter, story.block, story.offset))
     }
 

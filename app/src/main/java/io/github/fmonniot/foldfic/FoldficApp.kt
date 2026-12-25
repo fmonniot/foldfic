@@ -18,7 +18,9 @@ class FoldficApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val dao: StoryDao by lazy {
-        Room.databaseBuilder(this, AppDatabase::class.java, "library.db").build().stories()
+        Room.databaseBuilder(this, AppDatabase::class.java, "library.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .build().stories()
     }
     val files by lazy { ChapterFiles(File(filesDir, "stories")) }
     val downloads by lazy {

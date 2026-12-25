@@ -19,8 +19,10 @@ Download the APK from [Releases](../../releases) on the phone and open it. Foldf
 ## Use
 
 - **Find:** the Browse tab opens either site. Its search box searches the selected site, or opens a pasted link.
+  Find in page works on the page you're on.
 - **Save:** tap Save on a story page, or share a story link to Foldfic from another app. Saving continues in the background.
 - **Read:** everything in the Library works offline, and can be searched by title, author, fandom, summary, or tag.
+  Chapters you've read to the end get a tick.
 - **Update:** fetches new chapters. The sort menu can check every unfinished story at once.
 
 Finding and saving need a connection. Images inside stories are not saved, and there is no sign-in,

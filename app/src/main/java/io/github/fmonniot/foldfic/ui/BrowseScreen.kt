@@ -39,10 +39,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
@@ -54,6 +57,9 @@ import io.github.fmonniot.foldfic.data.SaveState
 import io.github.fmonniot.foldfic.data.Story
 import io.github.fmonniot.foldfic.site.Site
 import io.github.fmonniot.foldfic.site.StoryRef
+
+/** Which match is highlighted, counting from 1, out of how many. Both are 0 when nothing matches. */
+data class Matches(val current: Int, val count: Int)
 
 /** The page being browsed. It lives as long as the activity, so switching tabs keeps your place. */
 class Browser(private val activity: Activity) {
@@ -78,6 +84,30 @@ class Browser(private val activity: Activity) {
         view.loadUrl(target)
     }
 
+    /** What is being looked for in the page, or null when the find bar is closed. */
+    var finding by mutableStateOf<String?>(null)
+        private set
+    var matches by mutableStateOf(Matches(0, 0))
+        private set
+
+    fun find(text: String) {
+        finding = text
+        if (text.isEmpty()) {
+            view.clearMatches()
+            matches = Matches(0, 0)
+        } else {
+            view.findAllAsync(text)
+        }
+    }
+
+    fun findNext(forward: Boolean) = view.findNext(forward)
+
+    fun stopFinding() {
+        finding = null
+        matches = Matches(0, 0)
+        view.clearMatches()
+    }
+
     fun back() = view.goBack()
 
     fun reload() {
@@ -92,6 +122,9 @@ class Browser(private val activity: Activity) {
         settings.domStorageEnabled = true
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
+        setFindListener { active, count, done ->
+            if (done && finding != null) matches = Matches(if (count == 0) 0 else active + 1, count)
+        }
         webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 this@Browser.progress = newProgress
@@ -113,6 +146,11 @@ class Browser(private val activity: Activity) {
 
             override fun onPageStarted(view: WebView, pageUrl: String, favicon: Bitmap?) {
                 failed = false
+            }
+
+            override fun onPageFinished(view: WebView, pageUrl: String) {
+                // The find bar stays open across pages, so look again on the new one.
+                finding?.let(::find)
             }
 
             override fun doUpdateVisitedHistory(view: WebView, pageUrl: String, isReload: Boolean) {
@@ -147,7 +185,13 @@ fun BrowseScreen(browser: Browser, stories: List<Story>, onSave: (StoryRef) -> U
     val saved = ref?.let { r -> stories.find { it.ref == r } }
 
     Column(Modifier.fillMaxSize()) {
-        BrowseBar(browser.site, browser.canGoBack, browser::back, browser::reload, browser::open)
+        val finding = browser.finding
+        if (finding != null) {
+            BackHandler { browser.stopFinding() }
+            FindBar(finding, browser.matches, browser::find, browser::findNext, browser::stopFinding)
+        } else {
+            BrowseBar(browser.site, browser.canGoBack, browser::back, browser::reload, { browser.find("") }, browser::open)
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             key(browser.view) { AndroidView({ browser.view }, Modifier.fillMaxSize()) }
             if (browser.progress < 100) {
@@ -169,7 +213,7 @@ fun BrowseScreen(browser: Browser, stories: List<Story>, onSave: (StoryRef) -> U
 }
 
 @Composable
-fun BrowseBar(site: Site, canGoBack: Boolean, onBack: () -> Unit, onReload: () -> Unit, onOpen: (String) -> Unit) {
+fun BrowseBar(site: Site, canGoBack: Boolean, onBack: () -> Unit, onReload: () -> Unit, onFind: () -> Unit, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
     Column(Modifier.padding(horizontal = 8.dp).padding(top = 12.dp)) {
@@ -190,11 +234,34 @@ fun BrowseBar(site: Site, canGoBack: Boolean, onBack: () -> Unit, onReload: () -
                     }
                 }),
             )
+            IconButton(onFind) { Icon(painterResource(R.drawable.ic_find), "Find in page") }
             IconButton(onReload) { Icon(painterResource(R.drawable.ic_refresh), "Reload") }
         }
         Row(Modifier.padding(start = 48.dp), Arrangement.spacedBy(8.dp)) {
             Site.entries.forEach { FilterChip(it == site, { onOpen(it.home) }, { Text(it.label) }) }
         }
+    }
+}
+
+@Composable
+fun FindBar(text: String, matches: Matches, onText: (String) -> Unit, onStep: (Boolean) -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            text, onText, Modifier.weight(1f).focusRequester(focus),
+            placeholder = { Text("Find in page", maxLines = 1) },
+            trailingIcon = if (text.isEmpty()) null else {
+                { Text("${matches.current}/${matches.count}", Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { if (matches.count > 0) onStep(true) }),
+        )
+        IconButton({ onStep(false) }, enabled = matches.count > 0) { Icon(painterResource(R.drawable.ic_up), "Previous match") }
+        IconButton({ onStep(true) }, enabled = matches.count > 0) { Icon(painterResource(R.drawable.ic_down), "Next match") }
+        IconButton(onClose) { Icon(painterResource(R.drawable.ic_close), "Close find") }
     }
 }
 

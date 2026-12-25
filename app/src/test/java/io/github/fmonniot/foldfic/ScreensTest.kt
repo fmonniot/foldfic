@@ -24,9 +24,11 @@ import io.github.fmonniot.foldfic.reader.ReaderPrefs
 import io.github.fmonniot.foldfic.reader.parseStoryText
 import io.github.fmonniot.foldfic.site.Site
 import io.github.fmonniot.foldfic.ui.BrowseBar
+import io.github.fmonniot.foldfic.ui.FindBar
 import io.github.fmonniot.foldfic.ui.FoldficTheme
 import io.github.fmonniot.foldfic.ui.LibraryActions
 import io.github.fmonniot.foldfic.ui.LibraryScreen
+import io.github.fmonniot.foldfic.ui.Matches
 import io.github.fmonniot.foldfic.ui.Posture
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -62,7 +64,7 @@ class ScreensTest {
             message = "FanFiction.net wants to check that you're a person. Open the page, pass the check, then save again.",
         ),
     )
-    private val chapters = List(24) { Chapter(1, it + 1, listOf("Departure", "The Quiet Engine", "Salt", "A Map of Small Hours")[it % 4]) }
+    private val chapters = List(24) { Chapter(1, it + 1, listOf("Departure", "The Quiet Engine", "Salt", "A Map of Small Hours")[it % 4], read = it < 8) }
 
     private fun story(
         id: Long, title: String, author: String, fandom: String, chapters: Int, words: Int,
@@ -137,7 +139,8 @@ class ScreensTest {
             FoldficTheme {
                 AppFrame(Tab.BROWSE, {}) {
                     androidx.compose.foundation.layout.Column {
-                        BrowseBar(Site.AO3, true, {}, {}, {})
+                        BrowseBar(Site.AO3, true, {}, {}, {}, {})
+                        FindBar("lighthouse", Matches(3, 12), {}, {}, {})
                         LibraryScreen(emptyList(), null, emptyList(), {}, actions)
                     }
                 }

@@ -69,6 +69,7 @@ import io.github.fmonniot.foldfic.data.Chapter
 import io.github.fmonniot.foldfic.ui.FoldficTheme
 import io.github.fmonniot.foldfic.ui.PaperColors
 import io.github.fmonniot.foldfic.ui.Posture
+import io.github.fmonniot.foldfic.ui.ReadMark
 import io.github.fmonniot.foldfic.ui.colors
 import kotlinx.coroutines.channels.Channel
 
@@ -379,7 +380,8 @@ private fun ChapterSheet(chapters: List<Chapter>, current: Int, onClose: () -> U
                     Arrangement.spacedBy(16.dp),
                 ) {
                     Text("${chapter.number}", Modifier.widthIn(min = 28.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(chapter.title, fontWeight = if (here) FontWeight.SemiBold else null)
+                    Text(chapter.title, Modifier.weight(1f), fontWeight = if (here) FontWeight.SemiBold else null)
+                    if (chapter.read) ReadMark()
                 }
             }
         }

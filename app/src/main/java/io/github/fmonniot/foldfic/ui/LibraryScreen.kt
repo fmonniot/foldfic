@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -323,8 +324,17 @@ fun StoryDetail(story: Story, chapters: List<Chapter>, actions: LibraryActions, 
                 Arrangement.spacedBy(12.dp),
             ) {
                 Text("${chapter.number}", Modifier.widthIn(min = 28.dp), color = scheme.onSurfaceVariant)
-                Text(chapter.title, Modifier.weight(1f), color = if (current) scheme.primary else scheme.onSurface)
+                Text(
+                    chapter.title,
+                    Modifier.weight(1f),
+                    color = when {
+                        current -> scheme.primary
+                        chapter.read -> scheme.onSurfaceVariant
+                        else -> scheme.onSurface
+                    },
+                )
                 if (current) Text("Reading", color = scheme.primary, style = MaterialTheme.typography.labelMedium)
+                if (chapter.read) ReadMark()
             }
         }
     }
@@ -338,6 +348,12 @@ fun StoryDetail(story: Story, chapters: List<Chapter>, actions: LibraryActions, 
             dismissButton = { TextButton({ confirmDelete = false }) { Text("Keep") } },
         )
     }
+}
+
+/** The tick shown on chapters that have been read to the end. */
+@Composable
+fun ReadMark() {
+    Icon(painterResource(R.drawable.ic_check), "Read", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
