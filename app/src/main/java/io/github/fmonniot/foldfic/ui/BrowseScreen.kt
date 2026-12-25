@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
+import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -34,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,7 +68,8 @@ class Browser(private val activity: Activity) {
     var failed by mutableStateOf(false)
         private set
 
-    val view: WebView by lazy { create() }
+    var view: WebView by mutableStateOf(create())
+        private set
 
     fun open(target: String) {
         failed = false
@@ -77,12 +81,13 @@ class Browser(private val activity: Activity) {
     fun back() = view.goBack()
 
     fun reload() {
-        failed = false
-        view.reload()
+        // After a failure the WebView may be a new one with nothing in it to reload.
+        val last = url
+        if (failed && last != null) open(last) else view.reload()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun create() = WebView(activity).apply {
+    private fun create(): WebView = WebView(activity).apply {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.builtInZoomControls = true
@@ -119,6 +124,17 @@ class Browser(private val activity: Activity) {
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) failed = true
             }
+
+            /** Without this, a page that crashes its renderer takes the whole app down with it. */
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
+                this@Browser.view = create()
+                this@Browser.progress = 100
+                this@Browser.canGoBack = false
+                failed = true
+                return true
+            }
         }
     }
 }
@@ -133,14 +149,14 @@ fun BrowseScreen(browser: Browser, stories: List<Story>, onSave: (StoryRef) -> U
     Column(Modifier.fillMaxSize()) {
         BrowseBar(browser.site, browser.canGoBack, browser::back, browser::reload, browser::open)
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView({ browser.view }, Modifier.fillMaxSize())
+            key(browser.view) { AndroidView({ browser.view }, Modifier.fillMaxSize()) }
             if (browser.progress < 100) {
                 LinearProgressIndicator({ browser.progress / 100f }, Modifier.fillMaxWidth(), drawStopIndicator = {})
             }
             if (browser.failed) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                        Text("Couldn't reach ${browser.site.label}", style = MaterialTheme.typography.titleLarge)
+                        Text("Couldn't open ${browser.site.label}", style = MaterialTheme.typography.titleLarge)
                         Text("Your saved stories are in the library and work offline.", Modifier.padding(vertical = 12.dp))
                         Button(browser::reload) { Text("Try again") }
                     }

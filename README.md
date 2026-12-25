@@ -14,7 +14,7 @@ It is laid out for foldables, and for the Galaxy Z Fold 8 in particular.
 
 ## Install
 
-Download the APK from the latest release on the phone and open it. Foldfic needs Android 13 or later.
+Download the APK from [Releases](../../releases) on the phone and open it. Foldfic needs Android 13 or later.
 
 ## Use
 
@@ -51,6 +51,8 @@ which is the place to look if a site changes its pages.
 ./gradlew testDebugUnitTest
 ./gradlew testDebugUnitTest -Proborazzi.test.record=true   # also writes screenshots to app/build/screens
 ```
+
+`./gradlew connectedDebugAndroidTest` checks page loading in a real WebView, so it needs a phone or a hardware-accelerated emulator.
 
 Release builds are signed when `FOLDFIC_KEYSTORE` (a path) and `FOLDFIC_KEYSTORE_PASSWORD` are set.
 Android only installs an update signed with the same key as the installed app.

@@ -17,6 +17,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Release signing comes from the environment, so the key never lives in the repo.
@@ -79,5 +80,7 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.junit)
     debugImplementation(libs.compose.ui.test.manifest)
 }

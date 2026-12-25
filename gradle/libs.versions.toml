@@ -11,6 +11,7 @@ window = "1.5.1"
 coroutines = "1.11.0"
 jsoup = "1.24.1"
 junit = "4.13.2"
+androidxTestRunner = "1.7.0"
 robolectric = "4.18.1"
 roborazzi = "1.83.0"
 
@@ -33,6 +34,7 @@ window = { module = "androidx.window:window", version.ref = "window" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }

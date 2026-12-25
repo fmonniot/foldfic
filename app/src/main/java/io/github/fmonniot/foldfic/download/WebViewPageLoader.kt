@@ -3,6 +3,7 @@ package io.github.fmonniot.foldfic.download
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -76,16 +77,27 @@ class WebViewPageLoader(private val context: Context) : PageLoader {
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame) outcome.complete(LoadedPage.Offline)
         }
-    }
 
-    private suspend fun WebView.html(): String = suspendCancellableCoroutine { cont ->
-        evaluateJavascript("document.documentElement.outerHTML") { json ->
-            cont.resume(JSONTokener(json ?: "null").nextValue() as? String ?: "")
+        /** Without this, a page that crashes its renderer takes the whole app down with it. */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            webView = null
+            view.destroy()
+            outcome.completeExceptionally(IllegalStateException("the page crashed"))
+            return true
         }
     }
 
+    /** The answer never comes if the page crashes meanwhile, so the wait is limited. */
+    private suspend fun WebView.html(): String = withTimeoutOrNull(READ_TIMEOUT_MS) {
+        val json = suspendCancellableCoroutine { cont ->
+            evaluateJavascript("document.documentElement.outerHTML") { cont.resume(it) }
+        }
+        withContext(Dispatchers.Default) { JSONTokener(json ?: "null").nextValue() as? String }
+    }.orEmpty()
+
     private companion object {
         const val LOAD_TIMEOUT_MS = 90_000L
+        const val READ_TIMEOUT_MS = 30_000L
         const val SETTLE_MS = 12_000L
         const val POLL_MS = 1_000L
         val BUSY_CODES = setOf(429, 502, 504, 520, 521, 522, 523, 524, 525)
