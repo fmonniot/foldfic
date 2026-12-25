@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +25,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,8 +41,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.fmonniot.foldfic.data.Story
+import io.github.fmonniot.foldfic.reader.LocalSystemBarIcons
 import io.github.fmonniot.foldfic.reader.ReaderScreen
 import io.github.fmonniot.foldfic.reader.ReaderViewModel
+import io.github.fmonniot.foldfic.reader.SystemBarIcons
 import io.github.fmonniot.foldfic.reader.onlyTopAndSides
 import io.github.fmonniot.foldfic.site.StoryRef
 import io.github.fmonniot.foldfic.ui.BrowseScreen
@@ -61,15 +63,18 @@ enum class Tab(val label: String, val icon: Int) {
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as FoldficApp
+    private val barIcons = SystemBarIcons(this)
     private val browser by lazy { Browser(this) }
     private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        barIcons.apply()
         app.downloads.resume()
         if (savedInstanceState == null) saveShared(intent)
-        setContent { FoldficTheme { Root() } }
+        setContent {
+            CompositionLocalProvider(LocalSystemBarIcons provides barIcons) { FoldficTheme { Root() } }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
