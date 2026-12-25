@@ -1,0 +1,200 @@
+package io.github.fmonniot.foldfic.ui
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Bitmap
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.github.fmonniot.foldfic.R
+import io.github.fmonniot.foldfic.data.SaveState
+import io.github.fmonniot.foldfic.data.Story
+import io.github.fmonniot.foldfic.site.Site
+import io.github.fmonniot.foldfic.site.StoryRef
+
+/** The page being browsed. It lives as long as the activity, so switching tabs keeps your place. */
+class Browser(private val activity: Activity) {
+    var url by mutableStateOf<String?>(null)
+        private set
+    var site by mutableStateOf(Site.AO3)
+        private set
+    var progress by mutableIntStateOf(100)
+        private set
+    var canGoBack by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+
+    val view: WebView by lazy { create() }
+
+    fun open(target: String) {
+        failed = false
+        Site.ofUrl(target)?.let { site = it }
+        url = target
+        view.loadUrl(target)
+    }
+
+    fun back() = view.goBack()
+
+    fun reload() {
+        failed = false
+        view.reload()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun create() = WebView(activity).apply {
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.builtInZoomControls = true
+        settings.displayZoomControls = false
+        webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                this@Browser.progress = newProgress
+            }
+        }
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (!request.isForMainFrame || Site.ofUrl(request.url.toString()) != null) return false
+                // Links that leave the two sites go to the real browser, but only when tapped.
+                // Ads that try to move the page by themselves are ignored.
+                if (request.hasGesture() && request.url.scheme in setOf("http", "https")) {
+                    try {
+                        activity.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                    } catch (_: ActivityNotFoundException) {
+                    }
+                }
+                return true
+            }
+
+            override fun onPageStarted(view: WebView, pageUrl: String, favicon: Bitmap?) {
+                failed = false
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, pageUrl: String, isReload: Boolean) {
+                this@Browser.url = pageUrl
+                Site.ofUrl(pageUrl)?.let { site = it }
+                this@Browser.canGoBack = view.canGoBack()
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) failed = true
+            }
+        }
+    }
+}
+
+@Composable
+fun BrowseScreen(browser: Browser, stories: List<Story>, onSave: (StoryRef) -> Unit, onOpenStory: (Story) -> Unit) {
+    LaunchedEffect(Unit) { if (browser.url == null) browser.open(browser.site.home) }
+    BackHandler(browser.canGoBack) { browser.back() }
+    val ref = browser.url?.let(StoryRef::fromUrl)
+    val saved = ref?.let { r -> stories.find { it.ref == r } }
+
+    Column(Modifier.fillMaxSize()) {
+        BrowseBar(browser.site, browser.canGoBack, browser::back, browser::reload, browser::open)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            AndroidView({ browser.view }, Modifier.fillMaxSize())
+            if (browser.progress < 100) {
+                LinearProgressIndicator({ browser.progress / 100f }, Modifier.fillMaxWidth(), drawStopIndicator = {})
+            }
+            if (browser.failed) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+                        Text("Couldn't reach ${browser.site.label}", style = MaterialTheme.typography.titleLarge)
+                        Text("Your saved stories are in the library and work offline.", Modifier.padding(vertical = 12.dp))
+                        Button(browser::reload) { Text("Try again") }
+                    }
+                }
+            } else if (ref != null) {
+                SaveButton(saved, { onSave(ref) }, onOpenStory, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun BrowseBar(site: Site, canGoBack: Boolean, onBack: () -> Unit, onReload: () -> Unit, onOpen: (String) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    Column(Modifier.padding(horizontal = 8.dp).padding(top = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onBack, enabled = canGoBack) { Icon(painterResource(R.drawable.ic_back), "Previous page") }
+            OutlinedTextField(
+                query, { query = it }, Modifier.weight(1f),
+                placeholder = { Text("Search ${site.label}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    if (query.isNotBlank()) {
+                        focus.clearFocus()
+                        // A pasted link opens directly instead of being searched for.
+                        onOpen(query.trim().takeIf { Site.ofUrl(it) != null } ?: site.searchUrl(query.trim()))
+                    }
+                }),
+            )
+            IconButton(onReload) { Icon(painterResource(R.drawable.ic_refresh), "Reload") }
+        }
+        Row(Modifier.padding(start = 48.dp), Arrangement.spacedBy(8.dp)) {
+            Site.entries.forEach { FilterChip(it == site, { onOpen(it.home) }, { Text(it.label) }) }
+        }
+    }
+}
+
+@Composable
+private fun SaveButton(saved: Story?, onSave: () -> Unit, onOpen: (Story) -> Unit, modifier: Modifier) {
+    val label = when {
+        saved == null -> "Save"
+        saved.message != null -> "Save again"
+        saved.state == SaveState.SAVED -> "Open saved copy"
+        else -> saved.statusLine()
+    }
+    val needsSave = saved == null || saved.message != null
+    ExtendedFloatingActionButton(
+        text = { Text(label) },
+        icon = { Icon(painterResource(if (needsSave) R.drawable.ic_save else R.drawable.ic_library), null) },
+        onClick = { if (needsSave) onSave() else onOpen(saved) },
+        modifier = modifier,
+    )
+}
